@@ -1,0 +1,6 @@
+# Ignorar arquivos de sistema e uploads temporários
+.DS_Store
+Thumbs.db
+node_modules/
+uploads/
+.vercel

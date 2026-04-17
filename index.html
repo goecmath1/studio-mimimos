@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Catálogo — Studio MiMimos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <script src="data.js"></script>
+  <script type="text/babel" src="components.jsx"></script>
+
+  <script>
+    window.TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+      "vibe": "clean",
+      "cols": 3,
+      "density": "compacto"
+    }/*EDITMODE-END*/;
+  </script>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    function App() {
+      const [activeCatId, setActiveCatId] = useState("lembrancinhas-aniversario");
+      const [search, setSearch] = useState("");
+      const [sort, setSort] = useState("relevancia");
+      const [tweaks, setTweaks] = useState(window.TWEAK_DEFAULTS);
+      const [tweaksOpen, setTweaksOpen] = useState(false);
+      const [editMode, setEditMode] = useState(false);
+
+      useEffect(() => {
+        document.body.className = `vibe-${tweaks.vibe} density-${tweaks.density}`;
+        document.documentElement.style.setProperty("--grid-cols", tweaks.cols);
+      }, [tweaks]);
+
+      useEffect(() => {
+        const handler = (e) => {
+          if (e.data?.type === "__activate_edit_mode") { setEditMode(true); setTweaksOpen(true); }
+          else if (e.data?.type === "__deactivate_edit_mode") { setEditMode(false); setTweaksOpen(false); }
+        };
+        window.addEventListener("message", handler);
+        window.parent.postMessage({ type: "__edit_mode_available" }, "*");
+        return () => window.removeEventListener("message", handler);
+      }, []);
+
+      const updateTweaks = (next) => {
+        setTweaks(next);
+        window.parent.postMessage({ type: "__edit_mode_set_keys", edits: next }, "*");
+      };
+
+      const activeCategory = CATALOG_DATA.categories.find((c) => c.id === activeCatId) || CATALOG_DATA.categories[0];
+
+      const filteredProducts = useMemo(() => {
+        let list = CATALOG_DATA.products;
+        if (activeCatId !== "todos") list = list.filter((p) => p.cat === activeCatId);
+        if (search.trim()) {
+          const q = search.trim().toLowerCase();
+          list = list.filter((p) => p.name.toLowerCase().includes(q) || p.placeholder.toLowerCase().includes(q));
+        }
+        if (sort === "menor") list = [...list].sort((a, b) => a.price - b.price);
+        if (sort === "maior") list = [...list].sort((a, b) => b.price - a.price);
+        if (sort === "nome") list = [...list].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+        return list;
+      }, [activeCatId, search, sort]);
+
+      return (
+        <>
+          <Header search={search} setSearch={setSearch} sort={sort} setSort={setSort} />
+
+          <div className="app-layout" data-screen-label="Catálogo">
+            <Sidebar
+              categories={CATALOG_DATA.categories}
+              activeId={activeCatId}
+              onSelect={setActiveCatId}
+            />
+
+            <main className="main-content">
+              <Toolbar
+                activeCategory={activeCategory}
+                count={filteredProducts.length}
+                search={search}
+                sort={sort}
+                setSort={setSort}
+              />
+
+              {filteredProducts.length === 0 ? (
+                <div className="empty-state">
+                  Nada por aqui ainda. Se quiser algo nessa categoria, me chama no WhatsApp.
+                </div>
+              ) : (
+                <div className="product-grid">
+                  {filteredProducts.map((p) => (
+                    <ProductCard key={p.id} product={p} />
+                  ))}
+                </div>
+              )}
+            </main>
+          </div>
+
+          <Footer />
+
+          {!editMode && (
+            <button className="tweaks-toggle" onClick={() => setTweaksOpen(!tweaksOpen)}>
+              Tweaks
+            </button>
+          )}
+
+          <TweaksPanel tweaks={tweaks} setTweaks={updateTweaks} open={tweaksOpen} setOpen={setTweaksOpen} />
+        </>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
